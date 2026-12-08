@@ -95,7 +95,7 @@
     const minimum = I.language() === "en" ? 104 : 78;
     const lanes = Math.max(1,Math.min(levelZoom ? 6 : 20,Math.floor((pane+8)/(minimum+8))));
     const width = (pane-(lanes-1)*8)/lanes;
-    const glyphHeight = shapesShown() ? Math.max(32,Math.min(levelZoom ? 96 : 44,width-10)) : levelZoom ? 38 : 24;
+    const glyphHeight = shapesShown() ? Math.max(32,Math.min(levelZoom ? 96 : 54,width-10)) : levelZoom ? 38 : 24;
     return {lanes,height:glyphHeight+32};
   }
   function capacityForFocus() {
