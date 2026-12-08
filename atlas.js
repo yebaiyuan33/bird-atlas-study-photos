@@ -270,7 +270,7 @@
     $("pinned").hidden = !pinned;
     $("comparisonPromptTitle").textContent = pinned ? t("selectPartner",{name:birdName(pinned)}) : "";
     $("comparisonPromptHint").textContent = t("selectPartnerHint");
-    $("comparisonAnchor").replaceChildren(...(pinned ? [window.AtlasShapes.draw(pinned,"wings",window.AtlasView.palette(pinned))] : []));
+    $("comparisonAnchor").replaceChildren(...(pinned ? [tiles.get(pinned.id).querySelector("img").cloneNode(false)] : []));
     for (const bird of birds) {
       const tile=tiles.get(bird.id);
       tile.setAttribute("aria-haspopup", pinned ? "false" : "dialog");
@@ -310,12 +310,11 @@
     detail.scrollTop = 0;
   }
   function openBird(bird, source = "group_photo", selectionOrigin = "", entryGroup = null) {
-    if (source !== "compare_detail" && !allowed.has(bird.id)) {
+    if (source !== "compare_detail" && source !== "marked_bird" && !allowed.has(bird.id)) {
       window.AtlasStudyInteraction?.failure("filtered_bird", bird.id, source);
       return;
     }
     clearTip("detail_open");
-    if (source !== "compare_detail" && window.AtlasBirdCompare.intercept(bird, source, entryGroup)) return;
     if (pinned) {
       if (pinned.id === bird.id) {
         $("comparisonPromptHint").textContent=t("selectDifferent");
@@ -329,6 +328,7 @@
     }
     origin = bird.id;
     updateFocus(bird.id);
+    const opener=document.activeElement;
     detail.showModal();
     displayBird(bird);
     detail.dataset.birdId = String(bird.id);
@@ -336,7 +336,7 @@
     detail.dataset.selectionOrigin = selectionOrigin;
     detail.dataset.entryGroupType = entryGroup?.type || "";
     detail.dataset.entryGroup = entryGroup?.key || "";
-    window.AtlasBirdCompare.showDetail(bird, source);
+    window.AtlasBirdCompare.showDetail(bird, source, opener);
     window.AtlasStudyInteraction?.detailOpened(bird.id, source, selectionOrigin);
   }
   $("closeDetail").onclick = () => detail.close();
@@ -425,6 +425,11 @@
     tile.append(tileName);
     tile.onclick = () => {
       const key = {orders:bird.ord, families:bird.fam, levels:bird.level}[activeMode];
+      if (activeMode === "compare") {
+        const group=tile.closest(".orderColumn")?.querySelector(".comparisonSelect")?.value;
+        openBird(bird,comparisonMode==="bird" ? "compare_detail" : "compare_group_bird","",group ? {type:comparisonMode,key:group} : null);
+        return;
+      }
       openBird(bird, activeMode === "catalog" ? "catalog_photo" : "group_photo", "", key ? {type:activeMode,key} : null);
     };
     tile.onpointermove = e => {
@@ -707,7 +712,6 @@
     panel.append(heading,visual,codes);section.append(panel);
   }
   function renderArrangement(mode = $("arrangement").value, preservePosition = false) {
-    if (mode === "compare") return;
     const anchor = preservePosition && ribbon ? columnSections.find(s=>s.getBoundingClientRect().right>viewport.getBoundingClientRect().left+3)?.dataset.family : null;
     activeMode = mode;
     grid.dataset.display="photos";
@@ -753,6 +757,7 @@
     $("contextLine").hidden = !(scoped || compare);
     $("contextTitle").textContent = compare ? t("compare") : taxon($("family").value || $("order").value);
     $("comparisonModes").hidden = !compare;
+    $("startBirdCompare").hidden = compare;
     for (const tab of $("comparisonModes").children) tab.setAttribute("aria-pressed",String(tab.dataset.compare===comparisonMode));
     $("contextCount").hidden = compare;
     $("backOverview").textContent = t(compare ? "return" : "overview");
@@ -834,7 +839,7 @@
             columnIndex.set(bird.id,[laneIndex,row]);body.append(tile);
           });
         }
-        if(compare && comparisonMode==="bird")window.AtlasComparisonDetails.enrich(section,group[0]);
+        if(compare && comparisonMode==="bird")window.AtlasComparisonDetails.enrich(section,group[0],openBird);
         return section;
       });
       visualBirds=orderBirds.flat();
@@ -854,6 +859,7 @@
     viewport.parentElement.style.height=compare&&comparisonMode!=="bird"?Math.min(innerWidth<=650?360:460,Math.max(220,grid.scrollHeight+8))+"px":"";
     if(anchor)scrollToRibbonFamily(anchor);
     if(pinned)comparisonChanged(pinned);
+    window.AtlasStudyInteraction?.comparisonShown?.(compare ? comparisonMode : null, compare ? selectedKeys() : []);
   }
   new ResizeObserver(layout).observe(viewport);
   narrowLayout.addEventListener("change", layout);
@@ -1077,5 +1083,7 @@
   window.AtlasEcology.init($("ecologyFilters"),()=>{apply();layout();});
   grid.dataset.display="photos";
   window.AtlasBirdCompare.connect(openBird);
+  $("startBirdCompare").onclick=enterComparison;
+  $("pickMarkedPartner").onclick=()=>beginComparison(current);
   families();translatePage();
 })();
